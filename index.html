@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Echo‑Alchemy: Web3 Crystallization</title>
+
+  <style>
+    /* =========================================
+       CSS STYLING (The Look & Feel)
+       ========================================= */
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background-color: #000;
+      font-family: 'Courier New', Courier, monospace; 
+      color: #F6F1EC;
+      user-select: none;
+    }
+    #c { width: 100%; height: 100%; display: block; }
+
+    /* Flash Overlay */
+    #flash-overlay {
+        position: fixed; inset: 0; background: #fff;
+        z-index: 100; pointer-events: none; opacity: 0;
+        transition: opacity 0.1s ease-out;
+    }
+
+    /* --- UI TOP LEFT (Block Info) --- */
+    #ui-top-left {
+      position: fixed; top: 24px; left: 24px; z-index: 10;
+      pointer-events: none; text-align: left;
+    }
+    .brand {
+        font-size: 16px; font-weight: 700; letter-spacing: 3px;
+        color: #F6F1EC; text-shadow: 0 0 15px rgba(255,255,255,0.6);
+        margin-bottom: 4px;
+    }
+    .status-badge {
+        display: inline-block; padding: 2px 6px;
+        border: 1px solid #6FAFD9; color: #6FAFD9;
+        font-size: 10px; letter-spacing: 1px; background: rgba(111, 175, 217, 0.1);
+    }
+    .block-ticker { font-size: 10px; color: #555; margin-top: 6px; }
+
+    /* --- UI TOP RIGHT (Gas & Wallet) --- */
+    #ui-top-right {
+        position: fixed; top: 24px; right: 24px; z-index: 10;
+        text-align: right; pointer-events: none;
+    }
+    .gas-info { font-size: 12px; color: #F1A04D; text-shadow: 0 0 10px rgba(241, 160, 77, 0.5); }
+    .wallet-id { 
+        font-size: 10px; color: #888; margin-top: 4px; letter-spacing: 1px; 
+        transition: color 0.3s;
+    }
+    .wallet-id.connected { color: #00ff99; text-shadow: 0 0 5px #00ff99; }
+
+    /* --- BOTTOM ACTION (Mint Button) --- */
+    #action-container {
+        position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%);
+        z-index: 10; text-align: center;
+        display: none; opacity: 0; transition: opacity 1s;
+    }
+
+    #mint-btn {
+        background: rgba(10, 10, 12, 0.7);
+        border: 1px solid #F1A04D;
+        color: #F1A04D; padding: 16px 48px;
+        font-family: inherit; font-size: 14px; letter-spacing: 4px; font-weight: bold;
+        text-transform: uppercase; cursor: pointer;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 0 20px rgba(241, 160, 77, 0.2);
+        transition: all 0.2s;
+        /* Cyberpunk corner cut */
+        clip-path: polygon(10% 0, 100% 0, 100% 80%, 90% 100%, 0 100%, 0 20%);
+    }
+    #mint-btn:hover {
+        background: #F1A04D; color: #000;
+        box-shadow: 0 0 50px rgba(241, 160, 77, 0.8);
+    }
+    #mint-btn:active { transform: scale(0.98); }
+    
+    .hint-text {
+        font-size: 9px; color: #6FAFD9; margin-top: 10px; letter-spacing: 1px; opacity: 0.7;
+    }
+
+    /* --- SUCCESS OVERLAY (Artifact Acquired) --- */
+    #success-overlay {
+        position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        text-align: center; pointer-events: none; z-index: 15;
+        opacity: 0; transition: opacity 2s ease-in;
+        width: 100%;
+    }
+    .acquired-title {
+        font-size: 24px; font-weight: 700; letter-spacing: 8px; color: #fff;
+        text-shadow: 0 0 30px rgba(255,255,255,0.8); margin-bottom: 10px;
+    }
+    .hash-box {
+        font-size: 10px; color: #F1A04D; border: 1px solid #F1A04D;
+        padding: 8px 16px; background: rgba(0,0,0,0.8); letter-spacing: 2px;
+        display: inline-block;
+    }
+
+    /* --- START SCREEN --- */
+    #start-screen {
+        position: fixed; inset: 0; background: rgba(5,5,8,0.95);
+        display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20;
+        backdrop-filter: blur(20px); transition: opacity 0.8s;
+    }
+    #connect-btn {
+        padding: 18px 50px; background: transparent; border: 1px solid #6FAFD9;
+        color: #6FAFD9; font-family: inherit; font-size: 16px; letter-spacing: 4px;
+        cursor: pointer; text-transform: uppercase; transition: all 0.3s;
+    }
+    #connect-btn:hover { background: #6FAFD9; color: #000; box-shadow: 0 0 40px #6FAFD9; }
+
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+  
+  <div id="flash-overlay"></div>
+
+  <div id="ui-top-left">
+    <div class="brand">ECHO_ALCHEMY</div>
+    <div class="status-badge" id="status-badge">● LIVE NET</div>
+    <div class="block-ticker">BLOCK: <span id="block-height">19245882</span></div>
+  </div>
+
+  <div id="ui-top-right">
+    <div class="gas-info">⛽ GAS: <span id="gas-val">15</span> GWEI</div>
+    <div class="wallet-id" id="wallet-addr">0x... (DISCONNECTED)</div>
+  </div>
+
+  <div id="start-screen">
+    <div style="margin-bottom: 20px; font-size: 10px; letter-spacing: 3px; color: #888;">
+        INITIATE PROOF-OF-VOICE PROTOCOL
+    </div>
+    <button id="connect-btn">CONNECT WALLET (MIC)</button>
+  </div>
+
+  <div id="action-container">
+    <button id="mint-btn">MINT ARTIFACT</button>
+    <div class="hint-text">PRESS [SPACE] TO CRYSTALLIZE MOMENT</div>
+  </div>
+
+  <div id="success-overlay">
+    <div class="acquired-title">ARTIFACT ACQUIRED</div>
+    <div class="hash-box" id="tx-hash">TX: PENDING...</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // ============================================================
+    // 0) SYSTEM STATE
+    // ============================================================
+    const sys = {
+      connected: false,
+      minted: false,            // crystallized?
+      frozenVol: 0.0,           // snapshot volume (normalized 0..1)
+      warpTime: 0.0,            // warp tunnel time
+      block: 19245882
+    };
+
+    // ============================================================
+    // 1) DOM REFS
+    // ============================================================
+    const startScreen = document.getElementById('start-screen');
+    const actionContainer = document.getElementById('action-container');
+    const connectBtn = document.getElementById('connect-btn');
+    const mintBtn = document.getElementById('mint-btn');
+    const walletAddr = document.getElementById('wallet-addr');
+    const statusBadge = document.getElementById('status-badge');
+    const flash = document.getElementById('flash-overlay');
+    const successOverlay = document.getElementById('success-overlay');
+    const txHash = document.getElementById('tx-hash');
+    const gasVal = document.getElementById('gas-val');
+    const blockHeight = document.getElementById('block-height');
+
+    // ============================================================
+    // 2) AUDIO INIT (Ritual)
+    // ============================================================
+    let audioCtx, analyser;
+
+    async function connectWallet() {
+      connectBtn.innerText = "SIGNING...";
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+
+        // UX delay (feels like signature confirmation)
+        setTimeout(() => {
+          sys.connected = true;
+
+          startScreen.style.opacity = 0;
+          setTimeout(() => (startScreen.style.display = 'none'), 800);
+
+          actionContainer.style.display = 'block';
+          setTimeout(() => (actionContainer.style.opacity = 1), 120);
+
+          walletAddr.innerText = "0x7aC...3B91 (CONNECTED)";
+          walletAddr.classList.add('connected');
+
+          statusBadge.innerText = "● UPLINK ESTABLISHED";
+          statusBadge.style.borderColor = "#00ff99";
+          statusBadge.style.color = "#00ff99";
+          statusBadge.style.background = "rgba(0, 255, 153, 0.1)";
+        }, 950);
+
+      } catch (e) {
+        alert("Mic Access Required.");
+        connectBtn.innerText = "RETRY";
+      }
+    }
+
+    connectBtn.addEventListener('click', connectWallet);
+
+    // ============================================================
+    // 3) MINT / FREEZE
+    // ============================================================
+    function triggerMint() {
+      if (!sys.connected || sys.minted) return;
+      sys.minted = true;
+
+      // Flash
+      flash.style.opacity = 1;
+      setTimeout(() => (flash.style.opacity = 0), 320);
+
+      // Fake TX hash (stable enough for display)
+      const randomHash = "0x" + Array(64)
+        .fill(0)
+        .map(() => Math.floor(Math.random() * 16).toString(16))
+        .join('');
+      txHash.innerText = "TX: " + randomHash.substring(0, 16) + "...";
+
+      // UI updates
+      mintBtn.innerText = "MINTED ON-CHAIN";
+      mintBtn.style.opacity = 0.5;
+      mintBtn.style.background = "#fff";
+      mintBtn.style.color = "#000";
+      mintBtn.style.cursor = "default";
+
+      successOverlay.style.opacity = 1;
+      statusBadge.innerText = "● IMMUTABLE RECORD";
+      statusBadge.style.color = "#F1A04D";
+      statusBadge.style.borderColor = "#F1A04D";
+      statusBadge.style.background = "rgba(241, 160, 77, 0.10)";
+    }
+
+    mintBtn.addEventListener('click', triggerMint);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') triggerMint();
+    });
+
+    // ============================================================
+    // 4) THREE.JS SCENE + POST
+    // ============================================================
+    const canvas = document.querySelector('#c');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 0, 4.2);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.enablePan = false;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.5;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 10;
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.4, 0.8, 0.35
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // ============================================================
+    // 5) SHADERS
+    // ============================================================
+    const commonGLSL = `
+      vec3 safeNormalize(vec3 v) { float l=length(v); return l<0.0001?vec3(0.):v/l; }
+      float safePow(float b, float e) { return pow(max(0.0,b),e); }
+    `;
+
+    // --- BG: Warp Tunnel ---
+    const bgUniforms = {
+      uTime: { value: 0 },
+      uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
+    };
+
+    const bgMat = new THREE.ShaderMaterial({
+      uniforms: bgUniforms,
+      side: THREE.BackSide,
+      vertexShader: `
+        varying vec2 vUv;
+        void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
+        ${commonGLSL}
+
+        vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
+        vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
+        vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
+        vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-.85373472095314*r;}
+        float snoise(vec3 v){
+          const vec2 C=vec2(1./6.,1./3.); const vec4 D=vec4(0.,.5,1.,2.);
+          vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+          vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.-g;
+          vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+          vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+          i=mod289(i);
+          vec4 p=permute(permute(permute(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));
+          float n_=1./7.; vec3 ns=n_*D.wyz-D.xzx;
+          vec4 j=p-49.*floor(p*ns.z*ns.z);
+          vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.*x_);
+          vec4 x=x_*ns.x+ns.y; vec4 y=y_*ns.x+ns.y;
+          vec4 h=1.-abs(x)-abs(y);
+          vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+          vec4 s0=floor(b0)*2.+1.; vec4 s1=floor(b1)*2.+1.;
+          vec4 sh=-step(h,vec4(0.));
+          vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;
+          vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+          vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+          vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+          p0*=norm.x; p1*=norm.y; p2*=norm.z; p3*=norm.w;
+          vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);
+          m=m*m;
+          return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+        }
+
+        vec3 hex(int h){
+          float r=float((h>>16)&255)/255.;
+          float g=float((h>>8)&255)/255.;
+          float b=float(h&255)/255.;
+          return vec3(r,g,b);
+        }
+
+        void main(){
+          vec2 p=vUv*2.-1.;
+          if(uResolution.y>0.) p.x*=uResolution.x/uResolution.y;
+
+          float r=length(p);
+          float a=atan(p.y,p.x);
+
+          float speed=uTime*2.0;
+          float depth=1.0/max(r+0.05,0.001);
+
+          float nR=snoise(vec3(a*4., depth*0.5 - speed, 0.));
+          float nG=snoise(vec3(a*4., depth*0.5 - speed*1.02, 10.));
+          float nB=snoise(vec3(a*4., depth*0.5 - speed*1.05, 20.));
+
+          nR=safePow(max(0.,nR),3.);
+          nG=safePow(max(0.,nG),3.);
+          nB=safePow(max(0.,nB),3.);
+
+          vec3 colBg=hex(0x0A0A0C);
+          vec3 colWarm=hex(0xF1A04D);
+          vec3 colCold=hex(0x6FAFD9);
+          vec3 colWhite=hex(0xF6F1EC);
+
+          vec3 color=colBg;
+          float intensity=smoothstep(0.1,1.0,r);
+
+          color += colWarm * nR * 2.0 * intensity;
+          color += colCold * nB * 2.0 * intensity;
+          color += colWhite * nG * nR * 1.5 * intensity;
+
+          float dust=snoise(vec3(p*15., speed*0.5));
+          color += colWhite * smoothstep(0.7, 1.0, dust) * 0.5 * r;
+
+          color *= smoothstep(0.0, 0.4, r + 0.1);
+          gl_FragColor = vec4(clamp(color,0.0,10.0),1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(60, 64, 64), bgMat));
+
+    // --- CRYSTAL ---
+    const crysUniforms = {
+      uTime: { value: 0 },
+      uAudio: { value: 0.0 }
+    };
+
+    const crysMat = new THREE.ShaderMaterial({
+      uniforms: crysUniforms,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        precision highp float;
+        uniform float uTime;
+        uniform float uAudio;
+        varying vec3 vNormal;
+        varying vec3 vViewPos;
+        varying float vNoise;
+
+        vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
+        vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
+        vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
+        vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-.85373472095314*r;}
+        float snoise(vec3 v){
+          const vec2 C=vec2(1./6.,1./3.); const vec4 D=vec4(0.,.5,1.,2.);
+          vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+          vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.-g;
+          vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+          vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+          i=mod289(i);
+          vec4 p=permute(permute(permute(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));
+          float n_=1./7.; vec3 ns=n_*D.wyz-D.xzx;
+          vec4 j=p-49.*floor(p*ns.z*ns.z);
+          vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.*x_);
+          vec4 x=x_*ns.x+ns.y; vec4 y=y_*ns.x+ns.y;
+          vec4 h=1.-abs(x)-abs(y);
+          vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+          vec4 s0=floor(b0)*2.+1.; vec4 s1=floor(b1)*2.+1.;
+          vec4 sh=-step(h,vec4(0.));
+          vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;
+          vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+          vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+          vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+          p0*=norm.x; p1*=norm.y; p2*=norm.z; p3*=norm.w;
+          vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);
+          m=m*m;
+          return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+        }
+
+        void main(){
+          vNormal = normalMatrix * normal;
+
+          float timeScale = uTime * (0.2 + uAudio * 0.2);
+          float flow = snoise(position * 1.5 + vec3(timeScale));
+          float amp = 0.1 + uAudio * 0.3;
+
+          vec3 newPos = position + normal * flow * amp;
+
+          vNoise = flow;
+          vec4 mvPosition = modelViewMatrix * vec4(newPos, 1.0);
+          vViewPos = mvPosition.xyz;
+
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        varying vec3 vNormal;
+        varying vec3 vViewPos;
+        varying float vNoise;
+        uniform float uTime;
+        uniform float uAudio;
+        ${commonGLSL}
+
+        float rand(vec2 n){
+          return fract(sin(dot(mod(n,100.), vec2(12.9898,4.1414))) * 43758.5453);
+        }
+
+        void main(){
+          vec3 viewDir = safeNormalize(-vViewPos);
+          vec3 normal = safeNormalize(vNormal);
+
+          vec3 cGold  = vec3(0.945, 0.627, 0.302);
+          vec3 cBlue  = vec3(0.435, 0.686, 0.851);
+          vec3 cAmber = vec3(0.898, 0.486, 0.227);
+          vec3 cWhite = vec3(0.965, 0.945, 0.925);
+          vec3 cDeep  = vec3(0.05, 0.05, 0.08);
+
+          float t = vNoise * 0.5 + 0.5;
+          vec3 baseColor = mix(cBlue, cGold, t);
+
+          float dotSize = 3.0;
+          vec2 gridUV = floor(gl_FragCoord.xy / dotSize);
+          float rnd = rand(gridUV + vec2(uTime * 0.1, 0.0));
+
+          float fresnel = safePow(1.0 - abs(dot(viewDir, normal)), 2.5);
+
+          float signal = fresnel + uAudio * 0.6;
+          float mask = step(0.4, rnd * 0.8 + signal * 0.4);
+
+          vec3 finalColor = cDeep;
+          finalColor += baseColor * mask * 1.5;
+          finalColor += cWhite * mask * uAudio * 0.8;
+          finalColor += cAmber * fresnel * 0.5;
+
+          gl_FragColor = vec4(clamp(finalColor, 0.0, 10.0), 1.0);
+        }
+      `
+    });
+
+    const crystal = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 4), crysMat);
+    scene.add(crystal);
+
+    // ============================================================
+    // 6) AUDIO NORMALIZATION
+    // ============================================================
+    const clock = new THREE.Clock();
+    const NOISE_FLOOR = 0.01;
+    const MAX_EXPECTED = 0.06;
+
+    // ============================================================
+    // 7) CHAIN METRICS
+    // ============================================================
+    let blockTimer = 0;
+    let nextBlockIn = 10 + Math.random() * 6; // 10~16s
+
+    let gasTimer = 0;
+    let gasShown = 15;
+    let gasTarget = 15;
+
+    function scheduleNextBlock() {
+      nextBlockIn = 10 + Math.random() * 6;
+    }
+
+    // ============================================================
+    // 8) MAIN LOOP
+    // ============================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+
+      // --- time flow ---
+      let vol = 0.0;
+
+      if (sys.connected) {
+        if (sys.minted) {
+          // FROZEN / MINTED
+          sys.warpTime += dt * 0.05;
+          vol = sys.frozenVol;
+
+          // bloom heartbeat
+          bloomPass.strength = 0.6 + Math.sin(clock.elapsedTime * 2.0) * 0.1;
+
+          // trophy spin
+          controls.autoRotateSpeed = 3.0;
+        } else {
+          // LIVE MODE
+          sys.warpTime += dt;
+
+          if (analyser) {
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteFrequencyData(data);
+
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) sum += data[i];
+
+            let raw = (sum / data.length) / 255;
+            let boostedVol = 0;
+
+            if (raw > NOISE_FLOOR) {
+              boostedVol = (raw - NOISE_FLOOR) / (MAX_EXPECTED - NOISE_FLOOR);
+            }
+            boostedVol = Math.max(0, Math.min(1, boostedVol));
+
+            vol = boostedVol;
+            sys.frozenVol = vol; // snapshot for mint
+          }
+
+          // bloom mapping
+          bloomPass.strength = 0.4 + vol * 0.6;
+
+          controls.autoRotateSpeed = 0.5;
+        }
+      } else {
+        // disconnected idle
+        sys.warpTime += dt;
+        bloomPass.strength = 0.35;
+      }
+
+      // --- chain metrics ---
+      if (sys.connected) {
+        // blocks
+        blockTimer += dt;
+        if (blockTimer >= nextBlockIn) {
+          blockTimer = 0;
+          sys.block++;
+          blockHeight.innerText = sys.block;
+          scheduleNextBlock();
+        }
+
+        // gas
+        gasTimer += dt;
+        if (gasTimer >= 2.0) {
+          gasTimer = 0;
+          const base = 14 + Math.random() * 3;
+          const audioBump = vol * (20 + Math.random()*10);
+          gasTarget = Math.max(10, Math.min(60, base + audioBump));
+        }
+
+        // ease gas
+        gasShown += (gasTarget - gasShown) * (1 - Math.pow(0.001, dt));
+        gasVal.innerText = String(Math.round(gasShown));
+      }
+
+      // --- uniforms ---
+      bgUniforms.uTime.value = sys.warpTime * 2.0;
+      crysUniforms.uTime.value = sys.warpTime;
+      crysUniforms.uAudio.value += (vol - crysUniforms.uAudio.value) * 0.2;
+
+      // --- object motion ---
+      crystal.rotation.y += dt * (sys.minted ? 0.2 : 0.15);
+      crystal.rotation.x = Math.sin(sys.warpTime * 0.3) * 0.1;
+
+      controls.update();
+      composer.render();
+    }
+
+    // ============================================================
+    // 9) RESIZE
+    // ============================================================
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+
+      bgUniforms.uResolution.value.set(w, h);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
